@@ -15,14 +15,24 @@
   function emptyState() {
     return { version: 1,
       profile: { birthDate: null, vedic: false, createdAt: null },
-      facts: { balance: [], goals: [], habits: [], habitLog: {}, journal: {} } };
+      facts: { balance: [], goals: [], habits: [], habitLog: {}, miniLog: {}, journal: {},
+        slips: [], reflections: [], affirmations: [], playLog: {}, saboteurs: { checked: [], custom: [] } } };
   }
   function load() {
-    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.version === 1) return s; } catch (e) {}
-    return emptyState();
+    var e0 = emptyState();
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && s.version === 1) {
+        // миграция: добавляем новые разделы, не трогая сохранённые данные
+        s.facts = s.facts || {};
+        Object.keys(e0.facts).forEach(function (k) { if (s.facts[k] == null) s.facts[k] = e0.facts[k]; });
+        return s;
+      }
+    } catch (e) {}
+    return e0;
   }
   var state = load();
-  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Не удалось сохранить на этом устройстве'); } }
 
   // ---------- утилиты ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -51,6 +61,7 @@
     { id: 'balance', ico: '◎', name: 'Баланс' },
     { id: 'plan', ico: '✓', name: 'План' },
     { id: 'calendar', ico: '▦', name: 'Календарь' },
+    { id: 'reflect', ico: '◇', name: 'Рефлексия' },
     { id: 'report', ico: '↗', name: 'Отчёт' },
     { id: 'settings', ico: '⚙', name: 'Данные' }
   ];
@@ -73,7 +84,7 @@
     view.onclick = null;
     if (!state.profile.birthDate) return renderOnboarding();
     ({ blueprint: renderBlueprint, balance: renderBalance, plan: renderPlan,
-       calendar: renderCalendar, report: renderReport, settings: renderSettings })[current]();
+       calendar: renderCalendar, reflect: renderReflect, report: renderReport, settings: renderSettings })[current]();
   }
 
   // ---------- онбординг ----------
@@ -231,7 +242,7 @@
     refresh();
   }
 
-  // ---------- план: цели, привычки, действия ----------
+  // ---------- план: цели, привычки, действия, антипрокрастинация ----------
   var ACTIONS = {
     health: ['20 минут прогулки без телефона', 'Лечь спать на 30 минут раньше'],
     career: ['Один час глубокой работы над главной задачей', 'Записать 3 навыка, которые хотите развить'],
@@ -242,24 +253,58 @@
     growth: ['15 минут чтения по выбранной теме', 'Записать один вывод дня'],
     joy: ['Час на занятие, которое приносит радость', 'Сделать что-то впервые']
   };
+  var timer = { end: 0, id: null, label: '' };
 
   function gaps() {
     var last = lastBalance(); if (!last) return [];
     return C.LIFE_AREAS.map(function (a) { return { id: a.id, gap: (last.desired[a.id] || 0) - (last.current[a.id] || 0) }; })
       .filter(function (g) { return g.gap > 0; }).sort(function (x, y) { return y.gap - x.gap; }).slice(0, 3);
   }
+  function doneOn(hid, d) { return (state.facts.habitLog[d] || []).indexOf(hid) !== -1; }
+  function isMini(hid, d) { return (state.facts.miniLog[d] || []).indexOf(hid) !== -1; }
 
-  function streak(hid) {
-    var s = 0, d = today();
-    if ((state.facts.habitLog[d] || []).indexOf(hid) === -1) d = addDays(d, -1);
-    while ((state.facts.habitLog[d] || []).indexOf(hid) !== -1) { s++; d = addDays(d, -1); }
+  /** Серия по правилу «не пропускать дважды»: один пропущенный день серию не обрывает, два подряд — обрывают.
+      Сегодняшний день, если ещё не отмечен, не считается пропуском. */
+  function streak(h) {
+    var s = 0, misses = 0, d = today(), start = h.createdAt || '2000-01-01';
+    if (!doneOn(h.id, d)) d = addDays(d, -1);
+    for (var i = 0; i < 1000 && d >= start; i++) {
+      if (doneOn(h.id, d)) { s++; misses = 0; } else { misses++; if (misses >= 2) break; }
+      d = addDays(d, -1);
+    }
     return s;
   }
 
+  /** Привычка, пропущенная вчера, по которой ещё не было разбора. */
+  function pendingSlip() {
+    var y = addDays(today(), -1);
+    return state.facts.habits.filter(function (h) {
+      return (h.createdAt || today()) <= y && !doneOn(h.id, y) &&
+        !state.facts.slips.some(function (s) { return s.date === y && s.habitId === h.id; });
+    })[0] || null;
+  }
+
+  function tick() {
+    var el = document.getElementById('timer'); if (!el) return;
+    var left = Math.max(0, Math.round((timer.end - Date.now()) / 1000));
+    el.textContent = Math.floor(left / 60) + ':' + pad(left % 60);
+    if (left === 0) { clearInterval(timer.id); timer.id = null; timer.end = 0; toast('10 минут прошли. Отличный старт!'); renderPlan(); }
+  }
+
   function renderPlan() {
-    var t = today(), log = state.facts.habitLog[t] || [];
-    var g = gaps();
+    var t = today(), g = gaps(), slip = pendingSlip();
     var areaOpts = C.LIFE_AREAS.map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + '</option>'; }).join('');
+
+    var slipCard = slip ?
+      '<div class="card fact"><span class="badge fact">Без стыда</span><h3>Вчера не получилось: «' + esc(slip.title) + '»</h3>' +
+      '<p class="small muted" style="margin-bottom:8px">Пропуск — не провал. Что помешало?</p><div class="tags">' +
+      C.SLIP_REASONS.map(function (r) { return '<button class="btn ghost sm" data-slip="' + r.id + '" data-hid="' + slip.id + '">' + esc(r.name) + '</button>'; }).join('') +
+      '</div></div>' : '';
+
+    var focus = '<div class="card"><div class="spread"><div><h3>Начать — проще, чем сделать</h3><p class="small muted">' +
+      (timer.end ? 'Фокус: ' + esc(timer.label || 'любое дело') : 'Включите таймер на 10 минут и просто начните.') + '</p></div>' +
+      (timer.end ? '<div class="num" id="timer" style="font-size:30px">10:00</div>' : '<button class="btn sm" id="focus">▶ 10 минут</button>') + '</div>' +
+      (timer.end ? '<button class="btn ghost sm" id="stopFocus" style="margin-top:8px">Остановить</button>' : '') + '</div>';
 
     var suggestions = g.length ? g.map(function (x) {
       return '<div class="item"><div class="grow"><b>' + esc(areaName(x.id)) + '</b> <span class="small muted">разрыв ' + x.gap + '</span>' +
@@ -269,43 +314,78 @@
     }).join('') : '<p class="muted">Заполните колесо баланса, и здесь появятся действия для сфер с самым большим разрывом между «сейчас» и «хочу».</p>';
 
     var habits = state.facts.habits.map(function (h) {
-      var on = log.indexOf(h.id) !== -1;
-      return '<div class="item"><button class="check ' + (on ? 'on' : '') + '" data-toggle="' + h.id + '" aria-label="Отметить"></button>' +
-        '<div class="grow"><div class="' + (on ? 'done' : '') + '">' + esc(h.title) + '</div><div class="small muted">' + esc(areaName(h.area)) + ' · серия ' + streak(h.id) + ' дн.</div></div>' +
-        '<button class="btn ghost sm" data-delhabit="' + h.id + '">✕</button></div>';
+      var on = doneOn(h.id, t), mini = isMini(h.id, t);
+      return '<div class="item"><button class="check ' + (on ? 'on' : '') + '" data-toggle="' + h.id + '" aria-label="Отметить: ' + esc(h.title) + '"></button>' +
+        '<div class="grow"><div class="' + (on ? 'done' : '') + '">' + esc(h.title) + (mini ? ' <span class="tag">мини</span>' : '') + '</div>' +
+        (h.trigger ? '<div class="small">Если ' + esc(h.trigger) + ' → делаю</div>' : '') +
+        '<div class="small muted">' + esc(areaName(h.area)) + ' · серия ' + streak(h) + ' дн.' + (h.mini ? ' · мини: ' + esc(h.mini) : '') + '</div></div>' +
+        (h.mini && !on ? '<button class="btn ghost sm" data-mini="' + h.id + '" title="Мини-версия тоже засчитывается">мини</button>' : '') +
+        '<button class="btn ghost sm" data-delhabit="' + h.id + '" aria-label="Удалить">✕</button></div>';
     }).join('') || '<p class="muted">Привычек пока нет.</p>';
 
     var goals = state.facts.goals.map(function (gl) {
       return '<div class="item"><button class="check ' + (gl.done ? 'on' : '') + '" data-goal="' + gl.id + '" aria-label="Выполнено"></button>' +
-        '<div class="grow"><div class="' + (gl.done ? 'done' : '') + '">' + esc(gl.title) + '</div><div class="small muted">' + esc(areaName(gl.area)) + (gl.target ? ' · до ' + fmt(gl.target) : '') + '</div></div>' +
-        '<button class="btn ghost sm" data-delgoal="' + gl.id + '">✕</button></div>';
+        '<div class="grow"><div class="' + (gl.done ? 'done' : '') + '">' + esc(gl.title) + '</div>' +
+        (gl.obstacle ? '<div class="small">Если «' + esc(gl.obstacle) + '», то ' + esc(gl.ifthen || '…') + '</div>' : '') +
+        '<div class="small muted">' + esc(areaName(gl.area)) + (gl.target ? ' · до ' + fmt(gl.target) : '') + '</div></div>' +
+        '<button class="btn ghost sm" data-delgoal="' + gl.id + '" aria-label="Удалить">✕</button></div>';
     }).join('') || '<p class="muted">Целей пока нет.</p>';
 
     view.innerHTML =
       '<h1>План эволюции</h1><p class="muted">Маленькие ежедневные действия, которые сокращают разрыв между текущей и желаемой жизнью.</p><br>' +
+      slipCard + focus +
       '<div class="card fact"><span class="badge fact">Рекомендации</span><h3>Где разрыв больше всего</h3><div class="list">' + suggestions + '</div></div>' +
-      '<div class="card fact"><span class="badge fact">Сегодня · ' + fmt(t) + '</span><h3>Привычки</h3><div class="list">' + habits + '</div>' +
-      '<div class="row" style="margin-top:10px"><input type="text" id="hTitle" placeholder="Новая привычка" style="flex:2;min-width:160px"><select id="hArea" style="flex:1;min-width:120px">' + areaOpts + '</select><button class="btn sm" id="hAdd">Добавить</button></div></div>' +
+      '<div class="card fact"><span class="badge fact">Сегодня · ' + fmt(t) + '</span><h3>Привычки</h3>' +
+      '<p class="small muted">Серия не обрывается из-за одного пропуска — главное не пропускать дважды.</p><div class="list">' + habits + '</div>' +
+      '<div class="grid" style="margin-top:10px">' +
+      '<input type="text" id="hTitle" placeholder="Новая привычка (например, «писать 1 страницу»)">' +
+      '<input type="text" id="hTrig" placeholder="Триггер: если… (например, «налил утренний кофе»)">' +
+      '<input type="text" id="hMini" placeholder="Мини-версия на 2 минуты (например, «1 абзац»)">' +
+      '<div class="row"><select id="hArea" style="flex:1">' + areaOpts + '</select><button class="btn sm" id="hAdd">Добавить</button></div></div></div>' +
       '<div class="card fact"><span class="badge fact">Цели и вехи</span><div class="list">' + goals + '</div>' +
-      '<div class="row" style="margin-top:10px"><input type="text" id="gTitle" placeholder="Новая цель" style="flex:2;min-width:160px"><select id="gArea" style="flex:1;min-width:120px">' + areaOpts + '</select><input type="date" id="gDate" style="flex:1;min-width:140px"><button class="btn sm" id="gAdd">Добавить</button></div></div>';
+      '<div class="grid" style="margin-top:10px">' +
+      '<input type="text" id="gTitle" placeholder="Цель (желание)">' +
+      '<input type="text" id="gObs" placeholder="Что внутри меня может помешать?">' +
+      '<input type="text" id="gPlan" placeholder="Что я сделаю, когда это случится?">' +
+      '<div class="row"><select id="gArea" style="flex:1;min-width:120px">' + areaOpts + '</select><input type="date" id="gDate" style="flex:1;min-width:140px"><button class="btn sm" id="gAdd">Добавить</button></div>' +
+      '<p class="small muted">Метод WOOP: мечта + препятствие + план «если — то» работают лучше, чем одна только позитивная визуализация.</p></div></div>';
 
-    function addHabit(title, area) {
+    function val(id) { return document.getElementById(id).value.trim(); }
+    function addHabit(title, area, trigger, mini) {
       if (!title.trim()) return;
-      state.facts.habits.push({ id: uid(), title: title.trim(), area: area, createdAt: t }); save(); renderPlan();
+      state.facts.habits.push({ id: uid(), title: title.trim(), area: area, trigger: trigger || '', mini: mini || '', createdAt: t }); save(); renderPlan();
     }
-    document.getElementById('hAdd').onclick = function () { addHabit(document.getElementById('hTitle').value, document.getElementById('hArea').value); };
+    document.getElementById('hAdd').onclick = function () { addHabit(val('hTitle'), val('hArea'), val('hTrig'), val('hMini')); };
     document.getElementById('gAdd').onclick = function () {
-      var title = document.getElementById('gTitle').value.trim(); if (!title) return;
-      state.facts.goals.push({ id: uid(), title: title, area: document.getElementById('gArea').value, target: document.getElementById('gDate').value || null, done: false, createdAt: t, doneAt: null });
+      var title = val('gTitle'); if (!title) return;
+      state.facts.goals.push({ id: uid(), title: title, area: val('gArea'), target: val('gDate') || null, obstacle: val('gObs'), ifthen: val('gPlan'), done: false, createdAt: t, doneAt: null });
       save(); renderPlan();
     };
+    var fb = document.getElementById('focus');
+    if (fb) fb.onclick = function () {
+      timer.end = Date.now() + 10 * 60 * 1000; timer.label = (state.facts.habits.filter(function (h) { return !doneOn(h.id, t); })[0] || {}).title || '';
+      timer.id = setInterval(tick, 1000); renderPlan();
+    };
+    var sb = document.getElementById('stopFocus');
+    if (sb) sb.onclick = function () { clearInterval(timer.id); timer.id = null; timer.end = 0; renderPlan(); };
+    if (timer.end) tick();
+
     view.onclick = function (e) {
-      var el = e.target.closest('[data-toggle],[data-delhabit],[data-goal],[data-delgoal],[data-addhabit]'); if (!el) return;
+      var el = e.target.closest('[data-toggle],[data-delhabit],[data-goal],[data-delgoal],[data-addhabit],[data-mini],[data-slip]'); if (!el) return;
       if (el.dataset.addhabit) { addHabit(el.dataset.addhabit, el.dataset.area); toast('Привычка добавлена'); return; }
-      if (el.dataset.toggle) {
-        var arr = state.facts.habitLog[t] = state.facts.habitLog[t] || [];
-        var i = arr.indexOf(el.dataset.toggle); if (i === -1) arr.push(el.dataset.toggle); else arr.splice(i, 1);
+      if (el.dataset.slip) {
+        var r = C.SLIP_REASONS.filter(function (x) { return x.id === el.dataset.slip; })[0];
+        state.facts.slips.push({ date: addDays(t, -1), habitId: el.dataset.hid, reason: r.id }); save(); renderPlan();
+        var c = document.createElement('div'); c.className = 'card fact'; c.innerHTML = '<span class="badge fact">Микро-помощь</span><p>' + esc(r.help) + '</p>';
+        view.insertBefore(c, view.children[3]); return;
       }
+      var log = state.facts.habitLog[t] = state.facts.habitLog[t] || [];
+      var ml = state.facts.miniLog[t] = state.facts.miniLog[t] || [];
+      if (el.dataset.toggle) {
+        var i = log.indexOf(el.dataset.toggle);
+        if (i === -1) log.push(el.dataset.toggle); else { log.splice(i, 1); var j = ml.indexOf(el.dataset.toggle); if (j !== -1) ml.splice(j, 1); }
+      }
+      if (el.dataset.mini) { if (log.indexOf(el.dataset.mini) === -1) log.push(el.dataset.mini); if (ml.indexOf(el.dataset.mini) === -1) ml.push(el.dataset.mini); toast('Мини-версия засчитана'); }
       if (el.dataset.delhabit) state.facts.habits = state.facts.habits.filter(function (h) { return h.id !== el.dataset.delhabit; });
       if (el.dataset.goal) state.facts.goals.forEach(function (gl) { if (gl.id === el.dataset.goal) { gl.done = !gl.done; gl.doneAt = gl.done ? t : null; } });
       if (el.dataset.delgoal) state.facts.goals = state.facts.goals.filter(function (gl) { return gl.id !== el.dataset.delgoal; });
@@ -313,9 +393,193 @@
     };
   }
 
+  // ---------- рефлексия: вопросы ICF, аффирмации, саботажник ----------
+  var reflSeg = 'icf', icfSel = null, qSel = null, lastPlayed = null;
+  var rec = null;
+
+  // Аудио хранится в IndexedDB только на этом устройстве.
+  function idb() {
+    return new Promise(function (res, rej) {
+      try {
+        var r = indexedDB.open('cosmolis-audio', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('clips'); };
+        r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+      } catch (e) { rej(e); }
+    });
+  }
+  function idbDo(mode, fn) {
+    return idb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('clips', mode), st = tx.objectStore('clips'), out = fn(st);
+        tx.oncomplete = function () { res(out && out.result); }; tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+  function audioPut(id, blob) { return idbDo('readwrite', function (s) { s.put(blob, id); }); }
+  function audioGet(id) { return idbDo('readonly', function (s) { return s.get(id); }); }
+  function audioDel(id) { return idbDo('readwrite', function (s) { s.delete(id); }).catch(function () {}); }
+  function audioClear() { return idbDo('readwrite', function (s) { s.clear(); }).catch(function () {}); }
+
+  function questionOfDay() {
+    var all = []; C.ICF.forEach(function (c) { c.q.forEach(function (q, i) { all.push({ c: c, i: i, q: q }); }); });
+    var n = Math.floor(new Date(today() + 'T00:00:00').getTime() / 86400000);
+    return all[n % all.length];
+  }
+
+  function renderReflect() {
+    var segs = [['icf', 'Вопросы коуча'], ['affirm', 'Аффирмации'], ['sabot', 'Саботажник']];
+    var head = '<h1>Саморефлексия</h1><p class="muted">Станьте коучем для самого себя: честные вопросы, поддерживающий голос и знание своих ловушек.</p><br>' +
+      '<div class="row" style="margin-bottom:14px">' + segs.map(function (s) {
+        return '<button class="btn sm ' + (reflSeg === s[0] ? '' : 'ghost') + '" data-seg="' + s[0] + '">' + s[1] + '</button>';
+      }).join('') + '</div>';
+    var body = reflSeg === 'icf' ? icfView() : reflSeg === 'affirm' ? affirmView() : sabotView();
+    view.innerHTML = head + body;
+    view.onclick = reflectClick;
+    var sv = document.getElementById('ansSave');
+    if (sv) sv.onclick = function () {
+      var v = document.getElementById('ans').value.trim(); if (!v) return;
+      state.facts.reflections.push({ date: today(), competency: qSel.c, q: qSel.i, text: v }); save(); toast('Ответ сохранён'); qSel = null; renderReflect();
+    };
+    var aa = document.getElementById('affAdd');
+    if (aa) aa.onclick = function () { addAffirmation(document.getElementById('affText').value); };
+    var sa = document.getElementById('sabAdd');
+    if (sa) sa.onclick = function () {
+      var t1 = document.getElementById('sabT').value.trim(), t2 = document.getElementById('sabR').value.trim(); if (!t1) return;
+      state.facts.saboteurs.custom.push({ id: uid(), t: t1, r: t2 }); save(); renderReflect();
+    };
+    view.querySelectorAll('input[data-file]').forEach(function (inp) {
+      inp.onchange = function () {
+        var f = inp.files[0]; if (!f) return;
+        if (f.size > 10 * 1024 * 1024) { toast('Файл больше 10 МБ'); return; }
+        storeAudio(inp.dataset.file, f);
+      };
+    });
+  }
+
+  function icfView() {
+    var qd = questionOfDay();
+    var html = '<div class="card"><span class="badge fact">Вопрос дня · ' + esc(qd.c.name) + '</span><h3>' + esc(qd.q) + '</h3>' +
+      '<button class="btn ghost sm" data-ask="' + qd.c.id + ':' + qd.i + '">Ответить</button></div>';
+    if (qSel) {
+      var c = C.ICF.filter(function (x) { return x.id === qSel.c; })[0];
+      html += '<div class="card fact"><span class="badge fact">Ваш ответ · ' + esc(c.name) + '</span><h3>' + esc(c.q[qSel.i]) + '</h3>' +
+        '<textarea id="ans" placeholder="Пишите честно — это видите только вы"></textarea><br><br>' +
+        '<div class="row"><button class="btn sm" id="ansSave">Сохранить</button><button class="btn ghost sm" data-ask="">Отмена</button></div></div>';
+    }
+    var lastDomain = '';
+    C.ICF.forEach(function (c) {
+      if (c.domain !== lastDomain) { html += '<p class="small muted" style="margin:14px 0 6px">' + esc(c.domain) + '</p>'; lastDomain = c.domain; }
+      var cnt = state.facts.reflections.filter(function (r) { return r.competency === c.id; }).length;
+      var open = icfSel === c.id;
+      html += '<div class="card" style="margin-bottom:8px"><div class="spread" data-comp="' + c.id + '" style="cursor:pointer"><div><h3 style="margin:0">' + esc(c.name) + '</h3><p class="small muted">' + esc(c.hint) + '</p></div>' +
+        '<span class="chip">' + cnt + ' отв. ' + (open ? '▴' : '▾') + '</span></div>' +
+        (open ? '<div class="list" style="margin-top:8px">' + c.q.map(function (q, i) {
+          var answered = state.facts.reflections.filter(function (r) { return r.competency === c.id && r.q === i; });
+          return '<div class="item"><div class="grow">' + esc(q) + (answered.length ? '<div class="small muted">Последний ответ ' + fmt(answered[answered.length - 1].date) + ': ' + esc(answered[answered.length - 1].text.slice(0, 120)) + '</div>' : '') + '</div>' +
+            '<button class="btn ghost sm" data-ask="' + c.id + ':' + i + '">Ответить</button></div>';
+        }).join('') + '</div>' : '') + '</div>';
+    });
+    html += '<p class="small muted" style="margin-top:10px">Вопросы составлены на основе модели ключевых компетенций коуча ICF (2019) и адаптированы для самокоучинга. Это не сертифицированная программа ICF и не замена работы с профессиональным коучем или психологом.</p>';
+    return html;
+  }
+
+  function affirmView() {
+    var p = N.profile(state.profile.birthDate), a = arche(p.lifePath);
+    var sugg = a.values.slice(0, 2).map(function (v) { return C.AFFIRMATION_VALUE.replace('{v}', v); })
+      .concat(state.facts.goals.filter(function (g) { return !g.done; }).slice(0, 2).map(function (g) { return C.AFFIRMATION_GOAL.replace('{g}', g.title); }))
+      .concat(C.AFFIRMATIONS)
+      .filter(function (s) { return !state.facts.affirmations.some(function (x) { return x.text === s; }); });
+    var plays = state.facts.playLog[today()] || 0;
+    var canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+
+    var list = state.facts.affirmations.map(function (x) {
+      var recording = rec && rec.id === x.id;
+      return '<div class="item" style="flex-wrap:wrap"><div class="grow" style="min-width:200px">«' + esc(x.text) + '»<div class="small muted">' + (x.hasAudio ? 'записано вашим голосом' : 'без записи') + '</div></div>' +
+        '<div class="row">' +
+        (x.hasAudio ? '<button class="btn sm" data-play="' + x.id + '">▶ Слушать</button>' : '') +
+        (canRec ? '<button class="btn ghost sm" data-rec="' + x.id + '">' + (recording ? '■ Стоп' : '● ' + (x.hasAudio ? 'Перезаписать' : 'Записать')) + '</button>' : '') +
+        '<label class="btn ghost sm" style="margin:0;color:var(--text)">Файл<input type="file" accept="audio/*" data-file="' + x.id + '" hidden></label>' +
+        '<button class="btn ghost sm" data-delaff="' + x.id + '" aria-label="Удалить">✕</button></div></div>';
+    }).join('') || '<p class="muted">Выберите фразу ниже или напишите свою.</p>';
+
+    return (lastPlayed ? '<div class="card fact"><span class="badge fact">А теперь — действие</span><p>Аффирмация работает, когда за ней следует шаг. Какое одно дело вы начнёте прямо сейчас?</p><br><button class="btn sm" data-goplan="1">Открыть план</button></div>' : '') +
+      (plays >= 3 ? '<div class="disclaimer">Сегодня вы послушали аффирмации уже ' + plays + ' раза. Этого достаточно — время действовать.</div>' : '') +
+      '<div class="card fact"><span class="badge fact">Мои аффирмации</span><div class="list">' + list + '</div>' +
+      (canRec ? '' : '<p class="small muted" style="margin-top:8px">Микрофон здесь недоступен — можно выбрать готовый аудиофайл (например, запись с диктофона телефона).</p>') + '</div>' +
+      '<div class="card"><h3>Своя фраза</h3><div class="row"><input type="text" id="affText" placeholder="Например: «Ты учишься доводить дела до конца»" style="flex:1;min-width:200px"><button class="btn sm" id="affAdd">Добавить</button></div>' +
+      '<p class="small muted" style="margin-top:8px">Советы: обращайтесь к себе на «ты», говорите о процессе и ценностях, а не о готовом результате («учусь», «выбираю», «делаю шаг»). Фраза должна звучать правдоподобно для вас.</p></div>' +
+      '<div class="card"><h3>Подсказки</h3><div class="list">' + sugg.slice(0, 8).map(function (s) {
+        return '<div class="item"><div class="grow small">' + esc(s) + '</div><button class="btn ghost sm" data-addaff="' + esc(s) + '">+</button></div>';
+      }).join('') + '</div></div>' +
+      '<p class="small muted">Записи голоса хранятся только на этом устройстве и не попадают в экспорт. Удаление аффирмации удаляет и запись.</p>';
+  }
+
+  function sabotView() {
+    var chk = state.facts.saboteurs.checked;
+    var items = C.SABOTEURS.map(function (s) {
+      var on = chk.indexOf(s.id) !== -1;
+      return '<div class="item"><button class="check ' + (on ? 'on' : '') + '" data-sab="' + s.id + '" aria-label="Узнаю у себя"></button><div class="grow">«' + esc(s.t) + '»' +
+        (on ? '<div class="small" style="color:var(--teal)">→ ' + esc(s.r) + '</div>' : '') + '</div></div>';
+    }).join('');
+    var custom = state.facts.saboteurs.custom.map(function (s) {
+      return '<div class="item"><div class="grow">«' + esc(s.t) + '»' + (s.r ? '<div class="small" style="color:var(--teal)">→ ' + esc(s.r) + '</div>' : '') + '</div><button class="btn ghost sm" data-delsab="' + s.id + '" aria-label="Удалить">✕</button></div>';
+    }).join('');
+    var slips = {}; state.facts.slips.forEach(function (s) { slips[s.reason] = (slips[s.reason] || 0) + 1; });
+    var top = Object.keys(slips).sort(function (a, b) { return slips[b] - slips[a]; })[0];
+    var topR = top && C.SLIP_REASONS.filter(function (r) { return r.id === top; })[0];
+    return '<div class="card fact"><span class="badge fact">Узнаю у себя</span><p class="small muted" style="margin-bottom:6px">Отметьте мысли, которые часто останавливают вас. Появится альтернативный взгляд.</p><div class="list">' + items + '</div></div>' +
+      '<div class="card fact"><span class="badge fact">Мои мысли-ловушки</span><div class="list">' + (custom || '<p class="muted small">Пока пусто.</p>') + '</div>' +
+      '<div class="grid" style="margin-top:10px"><input type="text" id="sabT" placeholder="Мысль, которая меня тормозит"><input type="text" id="sabR" placeholder="Что я отвечу ей?"><button class="btn sm" id="sabAdd">Добавить</button></div></div>' +
+      (topR ? '<div class="card"><h3>Ваша частая причина срывов</h3><p>' + esc(topR.name) + ' — ' + slips[top] + ' раз.</p><p class="small muted">' + esc(topR.help) + '</p></div>' : '') +
+      '<p class="small muted">Это инструмент самонаблюдения, а не диагноз.</p>';
+  }
+
+  function addAffirmation(text) {
+    text = String(text || '').trim(); if (!text) return;
+    state.facts.affirmations.push({ id: uid(), text: text, hasAudio: false, createdAt: today() }); save(); renderReflect();
+  }
+  function storeAudio(id, blob) {
+    audioPut(id, blob).then(function () {
+      state.facts.affirmations.forEach(function (x) { if (x.id === id) x.hasAudio = true; }); save(); toast('Запись сохранена'); renderReflect();
+    }).catch(function () { toast('Не удалось сохранить запись на этом устройстве'); });
+  }
+  function startRec(id) {
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var chunks = [], mr = new MediaRecorder(stream);
+      mr.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+      mr.onstop = function () { stream.getTracks().forEach(function (t) { t.stop(); }); rec = null; storeAudio(id, new Blob(chunks, { type: mr.mimeType || 'audio/webm' })); };
+      rec = { id: id, mr: mr }; mr.start(); renderReflect();
+    }).catch(function () { toast('Нет доступа к микрофону — выберите аудиофайл'); });
+  }
+
+  function reflectClick(e) {
+    var el = e.target.closest('[data-seg],[data-comp],[data-ask],[data-addaff],[data-delaff],[data-play],[data-rec],[data-sab],[data-delsab],[data-goplan]'); if (!el) return;
+    var d = el.dataset;
+    if (d.seg) { reflSeg = d.seg; lastPlayed = null; }
+    if (d.comp) icfSel = icfSel === d.comp ? null : d.comp;
+    if (d.ask !== undefined) { if (d.ask) { var p = d.ask.split(':'); qSel = { c: p[0], i: +p[1] }; icfSel = p[0]; } else qSel = null; renderReflect(); if (qSel) { window.scrollTo(0, 0); document.getElementById('ans').focus(); } return; }
+    if (d.addaff) { addAffirmation(d.addaff); return; }
+    if (d.delaff) { audioDel(d.delaff); state.facts.affirmations = state.facts.affirmations.filter(function (x) { return x.id !== d.delaff; }); save(); }
+    if (d.rec) { if (rec && rec.id === d.rec) { rec.mr.stop(); return; } if (rec) return; startRec(d.rec); return; }
+    if (d.play) {
+      audioGet(d.play).then(function (blob) {
+        if (!blob) { toast('Запись не найдена на этом устройстве'); return; }
+        var url = URL.createObjectURL(blob), au = new Audio(url);
+        au.onended = function () { URL.revokeObjectURL(url); };
+        au.play().catch(function () { toast('Не удалось воспроизвести'); });
+        state.facts.playLog[today()] = (state.facts.playLog[today()] || 0) + 1; save();
+        lastPlayed = d.play; renderReflect();
+      }).catch(function () { toast('Хранилище записей недоступно'); });
+      return;
+    }
+    if (d.sab) { var c = state.facts.saboteurs.checked, i = c.indexOf(d.sab); if (i === -1) c.push(d.sab); else c.splice(i, 1); save(); }
+    if (d.delsab) { state.facts.saboteurs.custom = state.facts.saboteurs.custom.filter(function (s) { return s.id !== d.delsab; }); save(); }
+    if (d.goplan) { lastPlayed = null; go('plan'); return; }
+    renderReflect();
+  }
+
   // ---------- календарь ----------
   function renderCalendar() {
-    view.onclick = null;
     var b = N.parseDate(state.profile.birthDate);
     var now = new Date();
     if (!calCursor) calCursor = { y: now.getFullYear(), m: now.getMonth() + 1 };
@@ -356,24 +620,30 @@
 
   // ---------- отчёт ----------
   function renderReport() {
-    view.onclick = null;
     var t = today(), days = [], i;
     for (i = 6; i >= 0; i--) days.push(addDays(t, -i));
     var H = state.facts.habits.length;
-    var doneTotal = 0;
+    var doneTotal = 0, miniTotal = 0;
     var perDay = days.map(function (d) {
       var c = (state.facts.habitLog[d] || []).filter(function (id) { return state.facts.habits.some(function (h) { return h.id === id; }); }).length;
+      miniTotal += (state.facts.miniLog[d] || []).length;
       doneTotal += c; return c;
     });
     var consistency = H ? Math.round(doneTotal / (H * 7) * 100) : 0;
     var goalsDone = state.facts.goals.filter(function (g) { return g.done; }).length;
     var goalsWeek = state.facts.goals.filter(function (g) { return g.done && g.doneAt && g.doneAt >= days[0]; }).length;
     var journalDays = days.filter(function (d) { return state.facts.journal[d]; }).length;
+    var reflWeek = state.facts.reflections.filter(function (r) { return r.date >= days[0]; }).length;
+    var slipsWeek = state.facts.slips.filter(function (s) { return s.date >= days[0]; });
+    var reasons = {}; slipsWeek.forEach(function (s) { reasons[s.reason] = (reasons[s.reason] || 0) + 1; });
     var bal = state.facts.balance, first = bal[0], last = bal[bal.length - 1];
     var bars = days.map(function (d, k) {
       var pct = H ? Math.round(perDay[k] / H * 100) : 0;
       return '<div class="row small" style="margin-bottom:6px"><span style="width:60px" class="muted">' + fmt(d).slice(0, 5) + '</span><div class="bar" style="flex:1"><i style="width:' + pct + '%"></i></div><span style="width:40px;text-align:right">' + pct + '%</span></div>';
     }).join('');
+    var slipHtml = slipsWeek.length ? C.SLIP_REASONS.filter(function (r) { return reasons[r.id]; }).map(function (r) {
+      return '<div class="item"><div class="grow">' + esc(r.name) + '<div class="small muted">' + esc(r.help) + '</div></div><b>' + reasons[r.id] + '</b></div>';
+    }).join('') : '<p class="muted small">На этой неделе разборов срывов не было.</p>';
 
     view.innerHTML =
       '<h1>Недельный отчёт</h1><p class="muted">' + fmt(days[0]) + ' — ' + fmt(t) + '. Только фактические данные: ваши отметки и самооценки.</p><br>' +
@@ -386,23 +656,27 @@
       '<div class="card fact"><span class="badge fact">Итоги</span><div class="list">' +
       '<div class="item"><div class="grow">Целей выполнено за неделю</div><b>' + goalsWeek + '</b></div>' +
       '<div class="item"><div class="grow">Целей выполнено всего</div><b>' + goalsDone + ' из ' + state.facts.goals.length + '</b></div>' +
+      '<div class="item"><div class="grow">Отметок мини-версией (тоже победа)</div><b>' + miniTotal + '</b></div>' +
       '<div class="item"><div class="grow">Дней с записью в дневнике</div><b>' + journalDays + ' из 7</b></div>' +
+      '<div class="item"><div class="grow">Ответов на вопросы саморефлексии</div><b>' + reflWeek + '</b></div>' +
       '<div class="item"><div class="grow">Изменение Life Score с первого замера</div><b>' + (first && last ? signed(lifeScore(last.current) - lifeScore(first.current)) : '—') + '</b></div>' +
       '</div></div>' +
+      '<div class="card fact"><span class="badge fact">Что мешало</span><div class="list">' + slipHtml + '</div></div>' +
       '<div class="card"><h3>Вопрос недели</h3><p class="muted">Какое решение на этой неделе вы приняли сами, без подсказок — и что оно вам дало?</p></div>';
   }
   function signed(n) { return (n > 0 ? '+' : '') + n; }
 
   // ---------- данные и приватность ----------
   function renderSettings() {
-    view.onclick = null;
     view.innerHTML =
       '<h1>Мои данные</h1><p class="muted">Вы полностью управляете своими данными. В MVP всё хранится только в этом браузере и никуда не отправляется.</p><br>' +
       '<div class="card"><h3>Профиль</h3><label for="bd2">Дата рождения</label><input type="date" id="bd2" value="' + esc(state.profile.birthDate) + '" max="' + today() + '"><br><br>' +
       '<label class="row" style="color:var(--text)"><input type="checkbox" id="ved" ' + (state.profile.vedic ? 'checked' : '') + ' style="width:auto"> Показывать ведическую нумерологию</label><br>' +
       '<button class="btn sm" id="saveP">Сохранить</button></div>' +
-      '<div class="card"><h3>Экспорт</h3><p class="small muted" style="margin-bottom:10px">Скачать все свои данные в формате JSON.</p><button class="btn ghost sm" id="exp">Скачать JSON</button></div>' +
-      '<div class="card"><h3>Удаление</h3><p class="small muted" style="margin-bottom:10px">Удалить дату рождения, замеры, цели, привычки и дневник без возможности восстановления.</p><button class="btn danger sm" id="del">Удалить все данные</button></div>' +
+      '<div class="card"><h3>Экспорт</h3><p class="small muted" style="margin-bottom:10px">Все ваши данные в формате JSON (без голосовых записей).</p>' +
+      '<div class="row"><button class="btn ghost sm" id="exp">Показать JSON</button><button class="btn ghost sm" id="dl">Скачать файл</button></div>' +
+      '<div id="expbox" hidden style="margin-top:10px"><textarea readonly style="min-height:160px;font-size:12px"></textarea><br><br><button class="btn sm" id="copy">Скопировать</button></div></div>' +
+      '<div class="card"><h3>Удаление</h3><p class="small muted" style="margin-bottom:10px">Удалить дату рождения, замеры, цели, привычки, дневник, ответы и голосовые записи без возможности восстановления.</p><button class="btn danger sm" id="del">Удалить все данные</button></div>' +
       '<div class="disclaimer">' + esc(C.DISCLAIMER) + '</div>';
     document.getElementById('saveP').onclick = function () {
       var v = document.getElementById('bd2').value;
@@ -410,13 +684,31 @@
       state.profile.birthDate = v; state.profile.vedic = document.getElementById('ved').checked; save(); toast('Сохранено');
     };
     document.getElementById('exp').onclick = function () {
-      var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cosmolis-data-' + today() + '.json'; a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      var box = document.getElementById('expbox'); box.hidden = false;
+      box.querySelector('textarea').value = JSON.stringify(state, null, 2);
+    };
+    document.getElementById('copy').onclick = function () {
+      var ta = document.querySelector('#expbox textarea');
+      function manual() { ta.select(); toast('Выделено — скопируйте вручную'); }
+      try { navigator.clipboard.writeText(ta.value).then(function () { toast('Скопировано'); }, manual); } catch (e) { manual(); }
+    };
+    document.getElementById('dl').onclick = function () {
+      try {
+        var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cosmolis-data-' + today() + '.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      } catch (e) { toast('Скачивание недоступно — используйте «Показать JSON»'); }
     };
     document.getElementById('del').onclick = function () {
-      if (!confirm('Удалить все данные COSMOLIS с этого устройства?')) return;
-      localStorage.removeItem(KEY); state = emptyState(); current = 'blueprint'; calCursor = null; calSelected = null; render();
+      var b = this;
+      if (!b.dataset.armed) {
+        b.dataset.armed = '1'; b.textContent = 'Нажмите ещё раз, чтобы удалить навсегда';
+        setTimeout(function () { delete b.dataset.armed; b.textContent = 'Удалить все данные'; }, 4000); return;
+      }
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      audioClear();
+      state = emptyState(); current = 'blueprint'; calCursor = null; calSelected = null; render();
     };
   }
 

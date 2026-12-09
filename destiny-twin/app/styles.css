@@ -12,7 +12,7 @@ a{color:var(--gold)}
 header.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .logo{font-weight:800;letter-spacing:.18em;font-size:15px}
 .logo span{color:var(--gold)}
-.chip{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.chip{white-space:nowrap;flex:none;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
 h1{font-size:30px;line-height:1.15;margin-bottom:8px}
 h2{font-size:22px;margin:4px 0 12px}
 h3{font-size:16px;margin-bottom:6px}
@@ -47,7 +47,7 @@ label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
 .disclaimer{font-size:12px;color:var(--muted);border-left:3px solid var(--violet);padding:6px 10px;margin:10px 0}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(10,11,30,.94);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:10}
 nav.tabs .in{display:flex;max-width:760px;width:100%}
-nav.tabs button{flex:1;background:none;border:0;padding:10px 2px 12px;color:var(--muted);font-size:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button{flex:1;min-width:0;background:none;border:0;padding:10px 1px 12px;color:var(--muted);font-size:10.5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav.tabs button .ico{font-size:19px}
 nav.tabs button.on{color:var(--gold)}
 .matrix{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -84,3 +84,4 @@ input[type=range].desired{accent-color:var(--gold)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20}
 svg text{fill:var(--muted);font-size:10px}
+@media (max-width:400px){nav.tabs button{font-size:9.5px;letter-spacing:-.2px}header.top .chip{font-size:10px;padding:3px 8px}}

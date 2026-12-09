@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>COSMOLIS — кликабельный прототип</title>
+<meta name="claude:search" content="Кликабельный прототип мобильного приложения для личного развития: экраны в рамке телефона на тёмном космическом фоне. Можно пройти путь от ввода даты рождения через нумерологический blueprint, колесо баланса, студию будущего и чат с будущим собой до плана, разбора срывов, аффирмаций своим голосом, саморефлексии, отчёта и календаря. Похоже на мокап приложения для саморазвития и дневника.">
 <style>
 :root{--bg:#0a0b1e;--bg2:#12142e;--card:#181b3d;--card2:#1f2350;--line:#2b3068;--text:#f1f0ff;--muted:#a7a9d6;--violet:#8b7bff;--gold:#f5c76b;--teal:#4fd1c5;--rose:#ff7a9c}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -23,7 +24,7 @@ aside .mod{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6
 .screen.on{display:block;animation:in .25s ease}
 @keyframes in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
 .tabbar{position:absolute;left:0;right:0;bottom:0;height:72px;background:rgba(10,11,30,.96);border-top:1px solid var(--line);display:flex;padding-bottom:10px}
-.tabbar button{flex:1;background:none;border:0;color:var(--muted);font-size:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tabbar button{flex:1;min-width:0;background:none;border:0;color:var(--muted);font-size:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .tabbar button b{font-size:18px;font-weight:400}
 .tabbar button.on{color:var(--gold)}
 h2{font-size:24px;line-height:1.15;margin-bottom:6px}
@@ -64,12 +65,13 @@ h3{font-size:15px;margin-bottom:6px}
 .bar{height:8px;background:var(--bg2);border-radius:9px;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:var(--teal)}
 .hint{position:absolute;inset:auto 0 0 0}
 @media (max-width:760px){body{flex-direction:column;align-items:center;padding:10px}aside{position:static;width:100%;max-width:390px}aside ol{display:flex;flex-wrap:wrap;gap:4px}aside li{width:auto}aside .mod{display:none}aside button{font-size:11px;padding:4px 8px;border-color:var(--line)}}
+@media (max-width:440px){body{padding:0;gap:0}aside{order:2;padding:12px}.phone{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0;box-shadow:none}.notch{display:none}.screen{padding-top:20px}}
 </style>
 </head>
 <body>
 <aside>
   <h1>COSMO<span>LIS</span></h1>
-  <p>Кликабельный прототип всех модулей. Данные демонстрационные. Нажимайте кнопки внутри телефона или выбирайте экран в списке.</p>
+  <p>Кликабельный прототип всех модулей (18 экранов). Данные демонстрационные. Нажимайте кнопки внутри телефона или выбирайте экран в списке.</p>
   <ol id="menu"></ol>
   <p style="margin-top:14px">Цвета блоков: <span style="color:#cfc7ff">фиолетовый</span> — символика, <span style="color:#9ff0e6">бирюзовый</span> — факты пользователя, <span style="color:#ffd7b0">оранжевый</span> — сгенерировано ИИ (не прогноз).</p>
 </aside>
@@ -220,7 +222,22 @@ h3{font-size:15px;margin-bottom:6px}
     <div class="card fact"><span class="badge b-fact">Вехи</span>
       <div class="item"><span style="flex:1">2 фриланс-заказа</span><div class="bar"><i style="width:50%"></i></div></div>
       <div class="item"><span style="flex:1">Портфолио из 8 работ</span><div class="bar"><i style="width:75%"></i></div></div></div>
+    <button class="btn ghost" data-go="slip">Пример: разбор срыва</button>
     <button class="btn" data-go="report">Отчёт за месяц</button>
+  </section>
+
+  <!-- 12a -->
+  <section class="screen" data-id="slip" data-mod="6. Личная эволюция" data-title="Срыв без стыда и фокус" data-tab="plan">
+    <h2>Вчера не получилось</h2>
+    <div class="card fact"><span class="badge b-fact">Без стыда</span><p class="small">«Час над портфолио» пропущен. Пропуск — не провал. Серия сохраняется, если не пропускать дважды.</p></div>
+    <h3>Что помешало?</h3>
+    <div class="opt">Неясно, с чего начать</div>
+    <div class="opt on">Слишком большая задача</div>
+    <div class="opt">Страх или перфекционизм</div>
+    <div class="opt">Не было сил</div>
+    <div class="card fact"><span class="badge b-fact">Микро-помощь</span><p class="small">Сделайте мини-версию на 2 минуты: «открыть файл и поправить одну работу». Она засчитывается.</p></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><div><h3 style="margin:0">Начать — проще, чем сделать</h3><p class="small muted">Если налил утренний кофе → портфолио</p></div><div class="num">10:00</div></div><button class="btn">▶ Начать 10 минут</button></div>
+    <button class="btn ghost" data-go="plan">← К плану</button>
   </section>
 
   <!-- 12 -->
@@ -230,7 +247,7 @@ h3{font-size:15px;margin-bottom:6px}
     <div class="card fact"><span class="badge b-fact">Что сработало</span><p class="small">Утренние действия выполнялись в 9 из 10 случаев, вечерние — в 4 из 10.</p></div>
     <div class="card gen"><span class="badge b-gen">Рекомендация ИИ</span><p class="small">Перенести «вывод дня» на обед. Уменьшить план с 4 до 3 действий на 2 недели.</p></div>
     <div class="card"><h3>Самостоятельность</h3><p class="small muted">7 решений в этом месяце вы приняли без обращения к двойнику. Это хороший знак.</p></div>
-    <button class="btn" data-go="calendar">Календарь</button>
+    <button class="btn" data-go="reflect">Саморефлексия</button>
   </section>
 
   <!-- 13 -->
@@ -245,6 +262,46 @@ h3{font-size:15px;margin-bottom:6px}
     <div class="card sym"><span class="badge b-sym">9 декабря · день 8</span><h3>Результат</h3><p class="small">Какой измеримый результат вы хотите получить сегодня?</p></div>
     <div class="card fact"><span class="badge b-fact">Ваш дневник</span><p class="small">Сдал первый фриланс-проект. Решение принял сам.</p></div>
     <button class="btn" data-go="privacy">Данные и приватность</button>
+  </section>
+
+  <!-- 13a -->
+  <section class="screen" data-id="reflect" data-mod="8. Саморефлексия" data-title="Вопросы коуча (ICF)" data-tab="refl">
+    <h2>Саморефлексия</h2>
+    <p class="small muted">Станьте коучем для самого себя. 8 компетенций · 48 вопросов.</p>
+    <div class="card fact"><span class="badge b-fact">Вопрос дня · Пробуждение осознанности</span><h3>Что я получаю, откладывая это дело?</h3><div class="input" style="min-height:70px;font-size:13px">Не нужно сталкиваться с оценкой других…</div><button class="btn">Сохранить ответ</button></div>
+    <div class="item"><span style="flex:1"><b>Этичная практика</b><br><span class="small muted">честность с собой, ценности</span></span><span class="small muted">3 отв.</span></div>
+    <div class="item"><span style="flex:1"><b>Коучинговое мышление</b><br><span class="small muted">любопытство вместо осуждения</span></span><span class="small muted">1 отв.</span></div>
+    <div class="item"><span style="flex:1"><b>Договорённости</b><br><span class="small muted">цель и критерии успеха</span></span><span class="small muted">5 отв.</span></div>
+    <div class="item"><span style="flex:1"><b>Доверие и безопасность</b><br><span class="small muted">поддержка себя</span></span><span class="small muted">2 отв.</span></div>
+    <div class="item"><span style="flex:1"><b>Присутствие · Слушание · Осознанность · Рост</b></span><span class="small muted">…</span></div>
+    <p class="disc">На основе модели компетенций ICF, адаптировано для самокоучинга. Не сертифицированная программа ICF.</p>
+    <div class="grid g2"><button class="btn ghost" data-go="affirm" style="margin:0">Аффирмации</button><button class="btn ghost" data-go="saboteur" style="margin:0">Саботажник</button></div>
+  </section>
+
+  <!-- 13b -->
+  <section class="screen" data-id="affirm" data-mod="8. Саморефлексия" data-title="Аффирмации своим голосом" data-tab="refl">
+    <h2>Аффирмации</h2>
+    <p class="small muted">Своим голосом, на «ты», о процессе и ценностях.</p>
+    <div class="card fact"><span class="badge b-fact">Мои записи</span>
+      <div class="item"><span style="flex:1">«Ты учишься действовать, даже когда страшно.»</span><span class="small" style="color:var(--teal)">▶ 0:06</span></div>
+      <div class="item"><span style="flex:1">«Для тебя важна свобода. Сегодня ты делаешь шаг ради неё.»</span><span class="small" style="color:var(--teal)">▶ 0:07</span></div>
+      <div class="item"><span style="flex:1">«Каждый шаг к студии имеет значение.»</span><span class="small muted">● записать</span></div></div>
+    <div class="card"><div class="row"><div class="avatar" style="width:44px;height:44px"></div><div style="flex:1"><h3 style="margin:0">● Идёт запись…</h3><p class="small muted">0:04 · говорите спокойно, от сердца</p></div></div></div>
+    <div class="card fact"><span class="badge b-fact">А теперь — действие</span><p class="small">Прослушано. Какой один шаг вы сделаете прямо сейчас?</p><button class="btn">Открыть план</button></div>
+    <p class="disc">Записи хранятся только на устройстве (облако — по отдельному согласию). После 3 прослушиваний в день: «Достаточно — время действовать».</p>
+  </section>
+
+  <!-- 13c -->
+  <section class="screen" data-id="saboteur" data-mod="8. Саморефлексия" data-title="Мой внутренний саботажник" data-tab="refl">
+    <h2>Мой саботажник</h2>
+    <div class="card fact"><span class="badge b-fact">Узнаю у себя</span>
+      <div class="item"><span class="ck on"></span><span style="flex:1">«Сделаю, когда будет настроение»<br><span class="small" style="color:var(--teal)">→ Действие создаёт настроение. Начну с 2 минут.</span></span></div>
+      <div class="item"><span class="ck on"></span><span style="flex:1">«Ещё не готово, надо доработать»<br><span class="small" style="color:var(--teal)">→ Готово лучше, чем идеально.</span></span></div>
+      <div class="item"><span class="ck"></span><span style="flex:1">«Уже поздно начинать»</span></div>
+      <div class="item"><span class="ck"></span><span style="flex:1">«У других получается лучше»</span></div></div>
+    <div class="card"><h3>Частая причина срывов</h3><p class="small">Слишком большая задача — 6 раз за месяц. Попробуйте мини-версии.</p></div>
+    <p class="disc">Инструмент самонаблюдения, а не диагноз.</p>
+    <button class="btn" data-go="calendar">Календарь</button>
   </section>
 
   <!-- 14 -->
@@ -263,6 +320,7 @@ h3{font-size:15px;margin-bottom:6px}
     <button data-go="studio" data-t="future"><b>☄</b>Будущее</button>
     <button data-go="chat" data-t="self"><b>◐</b>Двойник</button>
     <button data-go="plan" data-t="plan"><b>✓</b>План</button>
+    <button data-go="reflect" data-t="refl"><b>◇</b>Рефлексия</button>
     <button data-go="calendar" data-t="cal"><b>▦</b>Календарь</button>
   </nav>
 </div>
