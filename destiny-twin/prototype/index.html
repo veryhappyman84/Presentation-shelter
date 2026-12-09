@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COSMOLIS — кликабельный прототип</title>
+<style>
+:root{--bg:#0a0b1e;--bg2:#12142e;--card:#181b3d;--card2:#1f2350;--line:#2b3068;--text:#f1f0ff;--muted:#a7a9d6;--violet:#8b7bff;--gold:#f5c76b;--teal:#4fd1c5;--rose:#ff7a9c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#05060f;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.45;min-height:100vh;display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:24px}
+aside{width:270px;position:sticky;top:24px}
+aside h1{font-size:18px;letter-spacing:.14em;margin-bottom:4px}aside h1 span{color:var(--gold)}
+aside p{font-size:12px;color:var(--muted);margin-bottom:14px}
+aside ol{list-style:none;counter-reset:s}
+aside li{counter-increment:s}
+aside button{width:100%;text-align:left;background:none;border:1px solid transparent;color:var(--muted);padding:7px 10px;border-radius:9px;cursor:pointer;font-size:13px}
+aside button::before{content:counter(s) ". ";color:#5b5f9e}
+aside button.on{border-color:var(--line);background:var(--card);color:var(--text)}
+aside .mod{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6b6fb0;margin:12px 0 4px 10px}
+.phone{width:390px;height:820px;border-radius:44px;border:10px solid #1c1d33;background:radial-gradient(500px 400px at 90% -10%,#2a2366 0%,transparent 60%),var(--bg);position:relative;overflow:hidden;box-shadow:0 30px 80px #000a}
+.notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:130px;height:26px;background:#1c1d33;border-radius:0 0 16px 16px;z-index:5}
+.screen{position:absolute;inset:0;padding:44px 18px 86px;overflow-y:auto;display:none}
+.screen.on{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:72px;background:rgba(10,11,30,.96);border-top:1px solid var(--line);display:flex;padding-bottom:10px}
+.tabbar button{flex:1;background:none;border:0;color:var(--muted);font-size:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tabbar button b{font-size:18px;font-weight:400}
+.tabbar button.on{color:var(--gold)}
+h2{font-size:24px;line-height:1.15;margin-bottom:6px}
+h3{font-size:15px;margin-bottom:6px}
+.muted{color:var(--muted)}.small{font-size:12px}
+.card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.sym{border-color:#4b3f9e}.fact{border-color:#245a5c}.gen{border-color:#7a4a2a}
+.badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:2px 7px;margin-bottom:6px}
+.b-sym{background:#2c2470;color:#cfc7ff}.b-fact{background:#15403f;color:#9ff0e6}.b-gen{background:#4a2c16;color:#ffd7b0}
+.btn{display:block;width:100%;background:var(--violet);color:#fff;border:0;border-radius:12px;padding:12px;font-weight:700;cursor:pointer;margin-top:10px;font-size:14px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.num{font-size:34px;font-weight:800;color:var(--gold);line-height:1}
+.grid{display:grid;gap:8px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.stat .num{font-size:24px}.stat .l{font-size:10px;color:var(--muted)}
+.input{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--muted);font-size:15px}
+.orb{width:110px;height:110px;border-radius:50%;margin:30px auto 20px;background:radial-gradient(circle at 35% 30%,#fff3c4,#f5c76b 25%,#8b7bff 60%,#1b1d4a 100%);box-shadow:0 0 60px #8b7bff88}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:11px;background:#2a2d63;border-radius:99px;padding:3px 9px}
+.opt{border:1px solid var(--line);border-radius:12px;padding:11px;margin-top:8px;cursor:pointer;font-size:14px}
+.opt.on{border-color:var(--teal);background:#15403f55}
+.progress{height:6px;background:var(--bg2);border-radius:9px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--violet))}
+.msg{max-width:84%;padding:10px 12px;border-radius:14px;margin:8px 0;font-size:14px}
+.msg.ai{background:var(--card2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.me{background:var(--violet);margin-left:auto;border-bottom-right-radius:4px}
+.avatar{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffe2b8,#c98a5a 45%,#4b3f9e 100%);border:2px solid var(--gold);flex:none}
+.row{display:flex;gap:10px;align-items:center}
+.img{height:190px;border-radius:14px;background:linear-gradient(160deg,#f5c76b55,#8b7bff66 50%,#173a4a),repeating-linear-gradient(90deg,#ffffff08 0 2px,transparent 2px 14px);display:flex;align-items:flex-end;padding:10px;font-size:11px;color:#fff;position:relative}
+.img::after{content:"ИИ-изображение";position:absolute;top:8px;right:8px;background:#0008;padding:2px 7px;border-radius:6px;font-size:10px}
+.item{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.item:last-child{border:0}.ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--teal);flex:none}.ck.on{background:var(--teal)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal div{background:var(--card2);border-radius:7px;padding:4px 0;font-size:10px;color:var(--muted)}
+.cal div b{display:block;color:var(--gold);font-size:14px}
+.cal .t{outline:1px solid var(--gold)}
+.disc{font-size:11px;color:var(--muted);border-left:3px solid var(--violet);padding:4px 8px;margin:8px 0}
+.toggle{width:40px;height:22px;border-radius:99px;background:var(--teal);position:relative;flex:none}.toggle::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.toggle.off{background:#3a3d70}.toggle.off::after{right:auto;left:3px}
+.bar{height:8px;background:var(--bg2);border-radius:9px;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:var(--teal)}
+.hint{position:absolute;inset:auto 0 0 0}
+@media (max-width:760px){body{flex-direction:column;align-items:center;padding:10px}aside{position:static;width:100%;max-width:390px}aside ol{display:flex;flex-wrap:wrap;gap:4px}aside li{width:auto}aside .mod{display:none}aside button{font-size:11px;padding:4px 8px;border-color:var(--line)}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>COSMO<span>LIS</span></h1>
+  <p>Кликабельный прототип всех модулей. Данные демонстрационные. Нажимайте кнопки внутри телефона или выбирайте экран в списке.</p>
+  <ol id="menu"></ol>
+  <p style="margin-top:14px">Цвета блоков: <span style="color:#cfc7ff">фиолетовый</span> — символика, <span style="color:#9ff0e6">бирюзовый</span> — факты пользователя, <span style="color:#ffd7b0">оранжевый</span> — сгенерировано ИИ (не прогноз).</p>
+</aside>
+
+<div class="phone">
+  <div class="notch"></div>
+
+  <!-- 1 -->
+  <section class="screen" data-id="start" data-mod="Вход" data-title="Ввод даты рождения">
+    <div class="orb"></div>
+    <h2 style="text-align:center">Ваш цифровой двойник начинается с одной даты</h2>
+    <p class="muted" style="text-align:center;margin:8px 0 22px">Без регистрации. Только дата рождения.</p>
+    <div class="input">15.07.1990</div>
+    <button class="btn" data-go="blueprint">Создать мой blueprint</button>
+    <p class="disc">Символический самоанализ, а не прогноз. Дата хранится зашифрованной; её можно удалить в любой момент.</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="screen" data-id="blueprint" data-mod="1–2. Нумерология и Blueprint" data-title="Бесплатный blueprint" data-tab="home">
+    <p class="small muted">15.07.1990 · 36 лет</p>
+    <h2>Ваш символический blueprint</h2>
+    <div class="card sym"><span class="badge b-sym">Число пути</span>
+      <div class="row" style="justify-content:space-between"><div><h3 style="font-size:20px">Искатель</h3><p class="small muted">свобода · перемены · опыт</p></div><div class="num">5</div></div></div>
+    <div class="grid g3"><div class="stat"><div class="num">6</div><div class="l">Число рождения</div></div><div class="stat"><div class="num">5</div><div class="l">Личный год</div></div><div class="stat"><div class="num">8</div><div class="l">Личный день</div></div></div>
+    <div class="card sym"><span class="badge b-sym">Ценности и направления</span><div class="tags"><span class="tag">свобода</span><span class="tag">приключение</span><span class="tag">гибкость</span></div><p class="small" style="margin-top:8px">Зона роста: постоянство и глубина вместо широты.</p></div>
+    <div class="card sym"><span class="badge b-sym">Циклы</span><p class="small">Пиннаклы 4 · <b style="color:var(--gold)">7</b> · 11 · 8 — сейчас цикл «Мыслитель» (32–40 лет).</p></div>
+    <button class="btn ghost" data-go="matrix">Психоматрица и все расчёты →</button>
+    <button class="btn" data-go="quiz">Дальше: оценить реальную жизнь</button>
+  </section>
+
+  <!-- 3 -->
+  <section class="screen" data-id="matrix" data-mod="1–2. Нумерология и Blueprint" data-title="Психоматрица и расчёты" data-tab="home">
+    <h2>Все расчёты</h2>
+    <div class="card sym"><span class="badge b-sym">Квадрат Пифагора</span>
+      <div class="grid g3" style="text-align:center">
+        <div class="stat"><div class="num" style="font-size:18px">11</div><div class="l">Воля</div></div><div class="stat"><div class="num" style="font-size:18px">—</div><div class="l">Телесность</div></div><div class="stat"><div class="num" style="font-size:18px">7</div><div class="l">Талант</div></div>
+        <div class="stat"><div class="num" style="font-size:18px">2</div><div class="l">Энергия</div></div><div class="stat"><div class="num" style="font-size:18px">55</div><div class="l">Логика</div></div><div class="stat"><div class="num" style="font-size:18px">—</div><div class="l">Долг</div></div>
+        <div class="stat"><div class="num" style="font-size:18px">333</div><div class="l">Порядок</div></div><div class="stat"><div class="num" style="font-size:18px">—</div><div class="l">Труд</div></div><div class="stat"><div class="num" style="font-size:18px">99</div><div class="l">Память</div></div>
+      </div></div>
+    <div class="card sym"><span class="badge b-sym">Испытания</span><p class="small">1 · <b>5</b> · 4 · 6 — сейчас: «выбирать перемены осознанно».</p></div>
+    <div class="card sym"><span class="badge b-sym">Опционально</span>
+      <div class="item"><span style="flex:1">Матрица судьбы (22 аркана)</span><span class="toggle off"></span></div>
+      <div class="item"><span style="flex:1">Ведическая нумерология</span><span class="toggle"></span></div></div>
+    <p class="disc">Ничего из этого не говорит о вашем здоровье, доходе, способностях или отношениях.</p>
+    <button class="btn ghost" data-go="blueprint">← Назад</button>
+  </section>
+
+  <!-- 4 -->
+  <section class="screen" data-id="quiz" data-mod="3. Баланс жизни" data-title="Короткая анкета" data-tab="balance">
+    <div class="progress"><i style="width:40%"></i></div>
+    <p class="small muted" style="margin:8px 0 18px">Вопрос 4 из 10 · можно пропустить</p>
+    <h2>Насколько вы довольны своей работой сейчас?</h2>
+    <div class="opt">0–3 · совсем не доволен(а)</div>
+    <div class="opt on">4–6 · отчасти</div>
+    <div class="opt">7–8 · в целом доволен(а)</div>
+    <div class="opt">9–10 · полностью</div>
+    <button class="btn" data-go="wheel">Далее</button>
+    <button class="btn ghost" data-go="wheel">Пропустить</button>
+  </section>
+
+  <!-- 5 -->
+  <section class="screen" data-id="wheel" data-mod="3. Баланс жизни" data-title="Колесо баланса и Life Score" data-tab="balance">
+    <h2>Колесо баланса</h2>
+    <div class="card fact"><span class="badge b-fact">Ваша самооценка</span>
+      <svg viewBox="0 0 220 220" width="100%"><g fill="none" stroke="#2b3068"><circle cx="110" cy="110" r="90"/><circle cx="110" cy="110" r="60"/><circle cx="110" cy="110" r="30"/></g>
+      <polygon points="110,38 167,53 182,110 161,161 110,164 59,161 38,110 53,53" fill="#f5c76b22" stroke="#f5c76b" stroke-width="2"/>
+      <polygon points="110,83 148,72 155,110 136,136 110,155 72,148 74,110 78,78" fill="#4fd1c555" stroke="#4fd1c5" stroke-width="2"/></svg>
+      <div class="grid g3"><div class="stat"><div class="num">42</div><div class="l">Исходный</div></div><div class="stat"><div class="num" style="color:var(--teal)">51</div><div class="l">Сейчас</div></div><div class="stat"><div class="num">80</div><div class="l">Желаемый</div></div></div></div>
+    <div class="card fact"><span class="badge b-fact">Динамика</span>
+      <svg viewBox="0 0 300 70" width="100%"><polyline points="0,60 50,55 100,50 150,46 200,40 250,38 300,33" fill="none" stroke="#4fd1c5" stroke-width="3"/><line x1="0" y1="12" x2="300" y2="12" stroke="#f5c76b" stroke-dasharray="4"/></svg>
+      <p class="small muted">+9 за 6 недель. Цель — 80.</p></div>
+    <button class="btn" data-go="studio">Описать желаемое будущее</button>
+  </section>
+
+  <!-- 6 -->
+  <section class="screen" data-id="studio" data-mod="4. Студия будущей реальности" data-title="Сферы желаемого будущего" data-tab="future">
+    <h2>Студия будущего</h2>
+    <p class="muted small">Опишите жизнь, к которой хотите прийти через 5 лет.</p>
+    <div class="card fact"><span class="badge b-fact">Ваши ответы</span>
+      <div class="item"><span>🏡</span><span style="flex:1">Дом и место</span><span class="small muted">дом у моря, Португалия</span></div>
+      <div class="item"><span>💼</span><span style="flex:1">Карьера и финансы</span><span class="small muted">своя студия</span></div>
+      <div class="item"><span>❤️</span><span style="flex:1">Отношения и семья</span><span class="small muted">заполнено</span></div>
+      <div class="item"><span>🌿</span><span style="flex:1">Здоровье и образ жизни</span><span class="small muted">заполнено</span></div>
+      <div class="item"><span>✈️</span><span style="flex:1">Путешествия и досуг</span><span class="small muted">+ добавить</span></div>
+      <div class="item"><span>📚</span><span style="flex:1">Интеллект и духовность</span><span class="small muted">+ добавить</span></div></div>
+    <button class="btn" data-go="scenario">Сгенерировать сценарий</button>
+  </section>
+
+  <!-- 7 -->
+  <section class="screen" data-id="scenario" data-mod="4. Студия будущей реальности" data-title="Сценарий и визуализация" data-tab="future">
+    <h2>Возможный сценарий · 2031</h2>
+    <div class="img">Утро в доме у моря. Студия на втором этаже.</div>
+    <div class="card gen"><span class="badge b-gen">Сгенерировано ИИ · не прогноз</span>
+      <p class="small">Это один из возможных вариантов того, как может выглядеть ваша жизнь, если вы будете двигаться к своим целям. Он основан на ваших ответах, а не на дате рождения.</p></div>
+    <div class="card"><div class="row"><span style="flex:1" class="small">Использовать моё фото для изображений</span><span class="toggle"></span></div>
+      <p class="small muted" style="margin-top:6px">Фото хранится зашифрованным и удаляется по вашему запросу. Согласие можно отозвать.</p></div>
+    <button class="btn ghost">Другой вариант</button>
+    <button class="btn" data-go="chat">Поговорить с будущим собой</button>
+  </section>
+
+  <!-- 8 -->
+  <section class="screen" data-id="chat" data-mod="5. Future Self AI" data-title="Разговор с будущим собой" data-tab="self">
+    <div class="row" style="margin-bottom:6px"><div class="avatar"></div><div><h3 style="margin:0">Вы · 2031</h3><p class="small muted">гипотетический образ · ИИ</p></div></div>
+    <div class="msg ai">Привет. Я — возможная версия тебя через 5 лет. Я не знаю будущего, но могу помочь подумать. Что тебя сейчас волнует?</div>
+    <div class="msg me">Боюсь уйти с работы и открыть студию.</div>
+    <div class="msg ai">Понимаю. Давай не прыгать сразу. Какой маленький эксперимент ты мог бы провести за 2 недели, чтобы проверить идею — не увольняясь?</div>
+    <div class="msg me">Взять 2 заказа на фрилансе.</div>
+    <div class="msg ai">Отличный шаг. Добавить его в план как веху? И ещё — это решение остаётся за тобой, я лишь собеседник.</div>
+    <div class="row" style="gap:6px;margin-top:10px"><div class="input" style="flex:1;padding:9px">Сообщение…</div><div class="input" style="padding:9px">🎙</div></div>
+    <div class="grid g2" style="margin-top:8px"><button class="btn ghost" data-go="letter" style="margin:0">Письмо из будущего</button><button class="btn ghost" data-go="memory" style="margin:0">Память</button></div>
+  </section>
+
+  <!-- 9 -->
+  <section class="screen" data-id="letter" data-mod="5. Future Self AI" data-title="Письмо и альтернативы" data-tab="self">
+    <h2>Письмо от возможного себя</h2>
+    <div class="card gen"><span class="badge b-gen">Сгенерировано ИИ · не прогноз</span>
+      <p class="small" style="white-space:pre-line">Привет из 2031.
+Помнишь, как ты боялся первых заказов? В этом варианте будущего всё началось именно с них — с двух маленьких проектов в декабре.
+Не жди идеального момента. Я не знаю наверняка, как всё сложится у тебя, но знаю, что шаги делаешь ты.</p></div>
+    <h3>Альтернативные сценарии</h3>
+    <div class="opt on">А · Своя студия у моря</div>
+    <div class="opt">Б · Карьера в международной компании</div>
+    <div class="opt">В · Баланс: частичная занятость + творчество</div>
+    <button class="btn" data-go="plan">Превратить в план</button>
+  </section>
+
+  <!-- 10 -->
+  <section class="screen" data-id="memory" data-mod="5. Future Self AI" data-title="Память и контроль" data-tab="self">
+    <h2>Что помнит ваш двойник</h2>
+    <div class="card fact"><span class="badge b-fact">Память</span>
+      <div class="item"><span style="flex:1">Хочет открыть студию дизайна</span><span class="small" style="color:var(--rose)">удалить</span></div>
+      <div class="item"><span style="flex:1">Мечта — дом у моря</span><span class="small" style="color:var(--rose)">удалить</span></div>
+      <div class="item"><span style="flex:1">Тревога из-за увольнения</span><span class="small" style="color:var(--rose)">удалить</span></div></div>
+    <div class="card"><div class="item"><span style="flex:1">Голосовые разговоры</span><span class="toggle off"></span></div><div class="item"><span style="flex:1">Долговременная память</span><span class="toggle"></span></div><div class="item"><span style="flex:1">Напоминать сделать паузу после 20 мин</span><span class="toggle"></span></div></div>
+    <button class="btn ghost" style="color:var(--rose)">Стереть всю память</button>
+    <button class="btn ghost" data-go="chat">← К разговору</button>
+  </section>
+
+  <!-- 11 -->
+  <section class="screen" data-id="plan" data-mod="6. Личная эволюция" data-title="Разрывы и действия на сегодня" data-tab="plan">
+    <h2>Сегодня</h2>
+    <div class="card fact"><span class="badge b-fact">Самый большой разрыв</span><p class="small"><b>Работа и дело</b>: сейчас 4 → хочу 9</p></div>
+    <div class="card fact"><span class="badge b-fact">Действия · 3 из 4</span>
+      <div class="item"><span class="ck on"></span><span style="flex:1">Час над портфолио</span></div>
+      <div class="item"><span class="ck on"></span><span style="flex:1">Отклик на 1 фриланс-заказ</span></div>
+      <div class="item"><span class="ck on"></span><span style="flex:1">20 минут прогулки</span></div>
+      <div class="item"><span class="ck"></span><span style="flex:1">Записать вывод дня</span></div></div>
+    <div class="card fact"><span class="badge b-fact">Вехи</span>
+      <div class="item"><span style="flex:1">2 фриланс-заказа</span><div class="bar"><i style="width:50%"></i></div></div>
+      <div class="item"><span style="flex:1">Портфолио из 8 работ</span><div class="bar"><i style="width:75%"></i></div></div></div>
+    <button class="btn" data-go="report">Отчёт за месяц</button>
+  </section>
+
+  <!-- 12 -->
+  <section class="screen" data-id="report" data-mod="6. Личная эволюция" data-title="Отчёт и адаптация" data-tab="plan">
+    <h2>Ноябрь · отчёт</h2>
+    <div class="grid g3"><div class="stat"><div class="num">+6</div><div class="l">Life Score</div></div><div class="stat"><div class="num">78%</div><div class="l">Привычки</div></div><div class="stat"><div class="num">3</div><div class="l">Вехи</div></div></div>
+    <div class="card fact"><span class="badge b-fact">Что сработало</span><p class="small">Утренние действия выполнялись в 9 из 10 случаев, вечерние — в 4 из 10.</p></div>
+    <div class="card gen"><span class="badge b-gen">Рекомендация ИИ</span><p class="small">Перенести «вывод дня» на обед. Уменьшить план с 4 до 3 действий на 2 недели.</p></div>
+    <div class="card"><h3>Самостоятельность</h3><p class="small muted">7 решений в этом месяце вы приняли без обращения к двойнику. Это хороший знак.</p></div>
+    <button class="btn" data-go="calendar">Календарь</button>
+  </section>
+
+  <!-- 13 -->
+  <section class="screen" data-id="calendar" data-mod="7. Нумерологический календарь" data-title="Календарь личных дней" data-tab="cal">
+    <h2>Декабрь 2026</h2>
+    <p class="small muted">личный месяц 8 · личный год 5</p>
+    <div class="card sym"><div class="cal">
+      <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+      <div style="background:none"></div><div>1<b>9</b></div><div>2<b>1</b></div><div>3<b>2</b></div><div>4<b>3</b></div><div>5<b>4</b></div><div>6<b>5</b></div>
+      <div>7<b>6</b></div><div>8<b>7</b></div><div class="t">9<b>8</b></div><div>10<b>9</b></div><div>11<b>1</b></div><div>12<b>2</b></div><div>13<b>3</b></div>
+      <div>14<b>4</b></div><div>15<b>5</b></div><div>16<b>6</b></div><div>17<b>7</b></div><div>18<b>8</b></div><div>19<b>9</b></div><div>20<b>1</b></div></div></div>
+    <div class="card sym"><span class="badge b-sym">9 декабря · день 8</span><h3>Результат</h3><p class="small">Какой измеримый результат вы хотите получить сегодня?</p></div>
+    <div class="card fact"><span class="badge b-fact">Ваш дневник</span><p class="small">Сдал первый фриланс-проект. Решение принял сам.</p></div>
+    <button class="btn" data-go="privacy">Данные и приватность</button>
+  </section>
+
+  <!-- 14 -->
+  <section class="screen" data-id="privacy" data-mod="Данные" data-title="Приватность" data-tab="me">
+    <h2>Мои данные</h2>
+    <div class="card"><div class="item"><span style="flex:1">Дата рождения</span><span class="small muted">зашифрована</span></div><div class="item"><span style="flex:1">Фотографии · 3</span><span class="small" style="color:var(--rose)">удалить</span></div><div class="item"><span style="flex:1">Голосовые записи</span><span class="small muted">не хранятся</span></div><div class="item"><span style="flex:1">Разговоры · 42</span><span class="small" style="color:var(--rose)">удалить</span></div></div>
+    <button class="btn ghost">Скачать все данные</button>
+    <button class="btn ghost" style="color:var(--rose)">Удалить аккаунт</button>
+    <p class="disc">Символика хранится отдельно от ваших фактических данных. Мы никогда не делаем выводов о здоровье, финансах, способностях или будущем по дате рождения.</p>
+    <button class="btn" data-go="start">Начать сначала</button>
+  </section>
+
+  <nav class="tabbar" id="tabbar">
+    <button data-go="blueprint" data-t="home"><b>✦</b>Blueprint</button>
+    <button data-go="wheel" data-t="balance"><b>◎</b>Баланс</button>
+    <button data-go="studio" data-t="future"><b>☄</b>Будущее</button>
+    <button data-go="chat" data-t="self"><b>◐</b>Двойник</button>
+    <button data-go="plan" data-t="plan"><b>✓</b>План</button>
+    <button data-go="calendar" data-t="cal"><b>▦</b>Календарь</button>
+  </nav>
+</div>
+
+<script>
+(function(){
+  var screens=[].slice.call(document.querySelectorAll('.screen'));
+  var menu=document.getElementById('menu'), tabbar=document.getElementById('tabbar');
+  var lastMod='';
+  screens.forEach(function(s){
+    if(s.dataset.mod!==lastMod){var m=document.createElement('div');m.className='mod';m.textContent=s.dataset.mod;menu.appendChild(m);lastMod=s.dataset.mod;}
+    var li=document.createElement('li');li.innerHTML='<button data-go="'+s.dataset.id+'">'+s.dataset.title+'</button>';menu.appendChild(li);
+  });
+  function show(id){
+    screens.forEach(function(s){s.classList.toggle('on',s.dataset.id===id);});
+    var cur=screens.filter(function(s){return s.dataset.id===id;})[0];
+    tabbar.style.display=(id==='start')?'none':'flex';
+    [].forEach.call(tabbar.children,function(b){b.classList.toggle('on',cur&&b.dataset.t===cur.dataset.tab);});
+    [].forEach.call(menu.querySelectorAll('button'),function(b){b.classList.toggle('on',b.dataset.go===id);});
+    if(cur)cur.scrollTop=0;
+    history.replaceState(null,'','#'+id);
+  }
+  document.addEventListener('click',function(e){var b=e.target.closest('[data-go]');if(b)show(b.dataset.go);});
+  document.addEventListener('click',function(e){var o=e.target.closest('.opt');if(o){[].forEach.call(o.parentNode.querySelectorAll('.opt'),function(x){x.classList.remove('on')});o.classList.add('on');}});
+  document.addEventListener('click',function(e){var t=e.target.closest('.toggle');if(t)t.classList.toggle('off');});
+  show((location.hash||'#start').slice(1));
+})();
+</script>
+</body>
+</html>
